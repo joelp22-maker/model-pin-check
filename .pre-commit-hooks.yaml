@@ -1,0 +1,46 @@
+# Hooks for https://pre-commit.com. Add to .pre-commit-config.yaml:
+#
+#   repos:
+#     - repo: https://github.com/joelp22-maker/model-pin-check
+#       rev: v0.11.3
+#       hooks:
+#         - id: model-pin-check
+#
+# pre-commit passes the staged files as arguments, so each commit is checked
+# against only what it touches, not the whole tree.
+
+- id: model-pin-check
+  name: no AI model id that the provider has already shut down
+  description: >-
+    Scans the staged files for hardcoded AI model ids and fails the commit when
+    a provider has already switched one off, quoting the provider's own sentence
+    and naming the replacement that page gives.
+  entry: model-pin-check --quiet
+  language: node
+  types: [text]
+  pass_filenames: true
+
+- id: model-pin-check-within
+  name: no AI model id shutting down in the next 30 days
+  description: >-
+    The warning before the outage rather than after it: fails the commit when a
+    staged file pins a model id scheduled to shut down on any platform inside
+    the next 30 days. Change the number to suit your release cadence.
+  entry: model-pin-check --quiet
+  args: ["--within", "30"]
+  language: node
+  types: [text]
+  pass_filenames: true
+  stages: [pre-push]
+
+- id: model-pin-check-live
+  name: no retired AI model id, checked against today's dates
+  description: >-
+    The same check, reading the dates from referencesource.org at run time
+    instead of from the copy of the register inside this package. Needs network
+    access; use it in CI rather than on a laptop that may be offline.
+  entry: model-pin-check --quiet --live
+  language: node
+  types: [text]
+  pass_filenames: true
+  stages: [manual]

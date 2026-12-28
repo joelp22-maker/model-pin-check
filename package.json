@@ -1,0 +1,60 @@
+{
+  "name": "model-pin-check",
+  "version": "0.11.3",
+  "description": "Find the AI model ids your repo hardcodes, say whether the provider has already shut each one down with the provider's own quoted passage as evidence, and rewrite a dead pin to the replacement that same page names",
+  "main": "index.js",
+  "bin": {
+    "model-pin-check": "cli.js"
+  },
+  "files": [
+    "index.js",
+    "cli.js",
+    "live.js",
+    "test.js",
+    "data.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node test.js"
+  },
+  "keywords": [
+    "llm",
+    "openai",
+    "gpt",
+    "anthropic",
+    "claude",
+    "gemini",
+    "vertex-ai",
+    "bedrock",
+    "azure-openai",
+    "mistral",
+    "groq",
+    "together-ai",
+    "databricks",
+    "watsonx",
+    "model-id",
+    "model-pin",
+    "model-deprecation",
+    "model-retirement",
+    "model-sunset",
+    "retired-model",
+    "deprecation",
+    "deprecation-check",
+    "eol",
+    "end-of-life",
+    "ci",
+    "codemod",
+    "autofix",
+    "upgrade-path",
+    "dockerfile",
+    "github-actions",
+    "terraform"
+  ],
+  "homepage": "https://referencesource.org/ai-model-deprecation-and-retirement/",
+  "license": "CC0-1.0",
+  "engines": {
+    "node": ">=14"
+  }
+}
