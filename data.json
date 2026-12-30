@@ -1,7 +1,7 @@
 {
  "asset": "ai-model-deprecation-and-retirement",
  "asset_page": "https://referencesource.org/ai-model-deprecation-and-retirement/",
- "built": "2026-12-25",
+ "built": "2026-12-29",
  "licence": "facts and a short attributed quote from each provider's own documentation; this compilation CC0-1.0",
  "models": [
   {
@@ -2579,9 +2579,9 @@
    "state": "live"
   },
   {
-   "date_in_quote": true,
+   "date_in_quote": false,
    "deprecation_announced": null,
-   "last_checked": "2026-12-21",
+   "last_checked": "2026-12-26",
    "lifecycle_status": "GA",
    "model_id": "claude-haiku-4-5",
    "model_version": "",
@@ -2589,16 +2589,16 @@
    "platform_scope": "Microsoft Foundry",
    "provider": "Microsoft Azure / Foundry",
    "quote_field": "source_quote",
-   "replacement_model": "claude-haiku-5-5",
-   "shutdown_date": "2027-02-22",
+   "replacement_model": "",
+   "shutdown_date": "No shutdown date announced",
    "shutdown_date_ambiguous": false,
-   "shutdown_date_iso": "2027-02-22",
-   "shutdown_date_iso_latest": "2027-02-22",
+   "shutdown_date_iso": null,
+   "shutdown_date_iso_latest": null,
    "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule",
-   "source_quote": "| claude-haiku-4-5 | 1 | GA | 2027-02-22 | claude-haiku-5-5 |",
+   "source_quote": "| claude-haiku-4-5 | 1 | GA | \u2014 | \u2014 |",
    "source_rendering": "",
-   "stale_after": "2027-01-20",
-   "state": "dated"
+   "stale_after": "2027-01-25",
+   "state": "live"
   },
   {
    "date_in_quote": true,
@@ -2997,9 +2997,9 @@
    "state": "live"
   },
   {
-   "date_in_quote": true,
+   "date_in_quote": false,
    "deprecation_announced": null,
-   "last_checked": "2026-12-21",
+   "last_checked": "2026-12-26",
    "lifecycle_status": "GA",
    "model_id": "claude-opus-4-6",
    "model_version": "",
@@ -3008,15 +3008,15 @@
    "provider": "Microsoft Azure / Foundry",
    "quote_field": "source_quote",
    "replacement_model": "",
-   "shutdown_date": "2027-02-02",
+   "shutdown_date": "No shutdown date announced",
    "shutdown_date_ambiguous": false,
-   "shutdown_date_iso": "2027-02-02",
-   "shutdown_date_iso_latest": "2027-02-02",
+   "shutdown_date_iso": null,
+   "shutdown_date_iso_latest": null,
    "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule",
-   "source_quote": "| claude-opus-4-6 | 1 | GA | 2027-02-02 | \u2014 |",
+   "source_quote": "| claude-opus-4-6 | 1 | GA | \u2014 | \u2014 |",
    "source_rendering": "",
-   "stale_after": "2027-01-20",
-   "state": "dated"
+   "stale_after": "2027-01-25",
+   "state": "live"
   },
   {
    "date_in_quote": true,
@@ -3327,9 +3327,9 @@
    "state": "live"
   },
   {
-   "date_in_quote": true,
+   "date_in_quote": false,
    "deprecation_announced": null,
-   "last_checked": "2026-12-21",
+   "last_checked": "2026-12-26",
    "lifecycle_status": "GA",
    "model_id": "claude-sonnet-4-6",
    "model_version": "",
@@ -3338,28 +3338,15 @@
    "provider": "Microsoft Azure / Foundry",
    "quote_field": "source_quote",
    "replacement_model": "",
-   "shutdown_date": "2027-02-10",
+   "shutdown_date": "No shutdown date announced",
    "shutdown_date_ambiguous": false,
-   "shutdown_date_iso": "2027-02-10",
-   "shutdown_date_iso_latest": "2027-02-10",
+   "shutdown_date_iso": null,
+   "shutdown_date_iso_latest": null,
    "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule",
-   "source_quote": "| claude-sonnet-4-6 | 1 | GA | 2027-02-10 | \u2014 |",
+   "source_quote": "| claude-sonnet-4-6 | 1 | GA | \u2014 | \u2014 |",
    "source_rendering": "",
-   "stale_after": "2027-01-20",
-   "state": "dated",
-   "under_review": [
-    {
-     "field": "shutdown_date",
-     "published": "2027-02-10",
-     "reported": "\u2014",
-     "reported_in_quote": true,
-     "reported_on": "2026-12-23",
-     "says": "a reported change is under review",
-     "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule",
-     "source_quote": "Azure OpenAI Model | Version | Lifecycle | Retirement date | Replacement | codex-mini | 2025-05-16 | Deprecated | 2026-11-17 | \u2014",
-     "story_id": "2026-12-23-ai-model-deprecation-and-retirement-claude-sonnet-4-6-2-shutdown-retirement-date"
-    }
-   ]
+   "stale_after": "2027-01-25",
+   "state": "live"
   },
   {
    "date_in_quote": true,
@@ -31909,7 +31896,5 @@
   "SambaNova",
   "Together AI",
   "xAI"
- ],
- "under_review_note": "1 of the 1442 records in this file ship a value that one of our own dated re-readings of the source page contradicts. We have not adopted the newer value yet, and we are not calling either one verified until we have re-read the page, so both are given: see each record's `under_review`, which carries the value we ship, the value reported, the date we filed it, the page and the publisher's own sentence. This is OUR evidence against OUR value, not a third party's complaint.",
- "under_review_records": 1
+ ]
 }

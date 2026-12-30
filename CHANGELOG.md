@@ -31,6 +31,34 @@ ahead: npm had two releases before the Python copy existed, one of them
 `--fix`. A shared version number is a release number for the pair; it does not
 claim the two copies accept the same flags. This section does.
 
+## 0.11.5 — 2026-12-30
+
+README only, and only where it had gone stale against the data file beside it. Two
+sentences still counted 1,137 records: 634 of them carrying a replacement and 108 sharing
+an id with another record. The file holds 1,442 records, 777 carry a replacement and 343
+share an id. No data, rule or verdict changed.
+
+## 0.11.4 — 2026-12-30
+
+Data only. **Microsoft has withdrawn the retirement dates it printed for three
+Claude models on Foundry, and this release stops asserting them.**
+
+`claude-opus-4-6`, `claude-sonnet-4-6` and `claude-haiku-4-5` shipped as
+`state: dated` with shutdown dates of 2027-02-02, 2027-02-10 and 2027-02-22 and
+a named replacement, all attributed to Microsoft's model retirement schedule.
+That page, read live on 30 December 2026 (its own "updated" stamp is 16
+December), now prints an em-dash in the Retirement date column for every
+Anthropic row: `| claude-opus-4-6 | 1 | GA | — | — |`. The three rows are now
+`GA`, `state: live`, with no date and no replacement, each quoting the row as it
+now reads. A pin on one of these ids therefore answers "no shutdown date in our
+records for this host", which is not the same as "supported": `claude-haiku-4-5`
+under Anthropic's own dated id `claude-haiku-4-5-20251001` is a separate row
+with its own wording, and `earliest_announced_shutdown` is still the figure to
+carry into a decision.
+
+26 values moved in all, over 1,442 rows and 24 providers; the rest are
+`last_checked` dates from the 26 December re-check.
+
 ## 0.11.3 — 2026-12-22
 
 Data only, and npm catches up with the README fix 0.11.2 made on PyPI alone.

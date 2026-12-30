@@ -51,7 +51,7 @@ It reads the id behind a namespace or a region prefix, so
 
 ## Repairing the pin, not just reporting it
 
-634 of the 1,137 records carry the replacement the provider names on its own
+777 of the 1,442 records carry the replacement the provider names on its own
 deprecation page. `--fix` shows what it would write and **changes nothing**;
 `--write` applies it.
 
@@ -149,7 +149,7 @@ provider's issue there.
 
 ## The two rules that stop it lying to you
 
-**A model id is not unique.** 108 of the 1,137 records share an id with
+**A model id is not unique.** 343 of the 1,442 records share an id with
 another record, because the same id is served by several platforms on
 different dates: `gpt-4o` is Deprecated to 2026-12-09 on one Azure deployment
 and to 2027-04-14 on another. A found id resolves to every record that holds
@@ -231,7 +231,7 @@ hook. Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/joelp22-maker/model-pin-check
-    rev: v0.11.3
+    rev: v0.11.5
     hooks:
       - id: model-pin-check
 ```
@@ -240,9 +240,10 @@ Then `pre-commit install`. pre-commit hands the hook only the files the commit
 touches, so a commit that adds a dead model id fails and a commit that touches
 nothing else does not pay for a whole-tree scan.
 
-If pre-commit reports that `rev` does not exist, this repository has just been
-published and the tag is not on it yet: `rev: main` works, and
-`pre-commit autoupdate` will pin it to a tag as soon as there is one.
+Every release is tagged on that repository, so `rev` resolves and
+`pre-commit autoupdate` will move it to the newest tag. The three hooks were
+run from the published repository at a tag and proved to fail a commit holding
+a dead id on 30 Dec 2026 (`pre-commit try-repo`, tag `v0.11.3`).
 
 Three hooks are declared:
 
@@ -392,36 +393,33 @@ page.
 
 ## Release notes
 
-### 0.11.3 — 2026-12-22
+### 0.11.5 — 2026-12-30
 
-Data only, and npm catches up with the README fix 0.11.2 made on PyPI alone.
+README only, and only where it had gone stale against the data file beside it. Two
+sentences still counted 1,137 records: 634 of them carrying a replacement and 108 sharing
+an id with another record. The file holds 1,442 records, 777 carry a replacement and 343
+share an id. No data, rule or verdict changed.
 
-- **Four Azure rows now quote the copy we can actually read.** `gpt-live-1`,
-  `gpt-realtime-1.5`, `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` cited
-  `learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule`,
-  which refuses an automated reader; the records were re-checked on 21 December
-  against the Internet Archive's saved copy of that page, and the four rows now
-  carry that address and the passage as it reads there. No id, date, status or
-  replacement changed in any of the four.
-- **Six Anthropic rows carry an `under_review` note** on `platform_scope`,
-  where the published record and the latest reading of the vendor's page name
-  a different set of platforms. The dates and verdicts those rows answer with
-  are unaffected.
-- The npm copy was left at 0.11.1 while PyPI went to 0.11.2, so the two were
-  out of step for a day. Both are 0.11.3.
+### 0.11.4 — 2026-12-30
 
-### 0.11.2 — 2026-12-21 (PyPI only)
+Data only. **Microsoft has withdrawn the retirement dates it printed for three
+Claude models on Foundry, and this release stops asserting them.**
 
-README only, and it was wrong in a way that wasted a reader's time. The
-`pre-commit` section named `repo: https://github.com/referencesource/model-pin-check`
-at `rev: v0.1.0`. There is no such repository and no such tag, and this package
-ships no `.pre-commit-hooks.yaml`, so anyone who copied that block got
-"repository not found" from pre-commit. It now shows the local-hook form, which
-installs this package from its registry and runs the command, and says plainly
-that the package carries no hook definition of its own. This entry was written
-after the fact: the release was made from the Python copy's own changelog, so
-the shared file — the one the builder reads for the version number — did not
-carry it, and the next rebuild pulled both manifests back to 0.11.1.
+`claude-opus-4-6`, `claude-sonnet-4-6` and `claude-haiku-4-5` shipped as
+`state: dated` with shutdown dates of 2027-02-02, 2027-02-10 and 2027-02-22 and
+a named replacement, all attributed to Microsoft's model retirement schedule.
+That page, read live on 30 December 2026 (its own "updated" stamp is 16
+December), now prints an em-dash in the Retirement date column for every
+Anthropic row: `| claude-opus-4-6 | 1 | GA | — | — |`. The three rows are now
+`GA`, `state: live`, with no date and no replacement, each quoting the row as it
+now reads. A pin on one of these ids therefore answers "no shutdown date in our
+records for this host", which is not the same as "supported": `claude-haiku-4-5`
+under Anthropic's own dated id `claude-haiku-4-5-20251001` is a separate row
+with its own wording, and `earliest_announced_shutdown` is still the figure to
+carry into a decision.
+
+26 values moved in all, over 1,442 rows and 24 providers; the rest are
+`last_checked` dates from the 26 December re-check.
 
 ### The two copies, and the one thing only npm does
 
