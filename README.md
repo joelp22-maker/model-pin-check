@@ -28,6 +28,32 @@ $ echo $?
 Nothing to install: `npx model-pin-check`. Or `npm i -D model-pin-check` and
 add it to CI.
 
+## When the pinned list is data, not a file
+
+A pinned model list often isn't in your code at all: it's a row per model in
+Postgres, a column in a Google Sheet, or one workflow variable — and a price
+table is already a JSON object keyed by model id. `--ids` and `--stdin` check
+a list you hand it and read no files.
+
+```
+$ cat price_table.json | npx model-pin-check --stdin --json
+$ npx model-pin-check --ids gpt-4o-2024-08-06,claude-3-5-sonnet-20240620
+```
+
+Five shapes are accepted, so you don't have to reshape your own table to ask
+about it: one id per line, a comma-separated line, a JSON array, a JSON array
+of rows (`[{"model_id": "..."}]`, what a database or sheet export looks like),
+and a JSON object keyed by model id. Only the keys are read, never the values
+— some of a price table's numbers would otherwise parse as ids.
+
+**An id we hold no record for is listed back to you, not dropped.** You handed
+it to us, so silence would read as "fine". It comes back under
+`no_record_for`, and that means *not in our records* — not *still supported*.
+Unknown ids on their own exit 0, because not knowing is not a verdict.
+
+Exit codes are a scan's: 1 if any id is shut down everywhere or falls inside
+`--within`, otherwise 0.
+
 ## What it scans
 
 Code and config: `.py .js .ts .tsx .go .rb .java .rs .php .cs .swift .sh`,
@@ -241,7 +267,7 @@ hook. Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/joelp22-maker/model-pin-check
-    rev: v0.11.5
+    rev: v0.11.6
     hooks:
       - id: model-pin-check
 ```
@@ -403,6 +429,57 @@ page.
 
 ## Release notes
 
+### 0.12.0 — 2027-01-01
+
+**`--ids` and `--stdin`: check a pinned model list that is data, not a file.**
+**In both copies.** npm shipped first and the Python copy followed in the same
+hour; `ops/pypi-model-pin-check-selftest.py` holds the check that the two give
+the same counts, the same verdicts and the same exit code for the same list.
+
+Everything this tool could do before assumed the ids were written in your code.
+Plenty of them are not. People running model calls for several clients keep a
+pinned list in Postgres, in a Google Sheet, or in one workflow variable — and a
+price table is already a JSON object keyed by model id. Asked on
+`community.n8n.io` (t/334872, 528 views, 28 replies), two builders named the
+same gap independently: *"if a provider changes the price of a pinned model, my
+numbers stay wrong until I update it. A weekly check of the table against the
+pricing pages is what I would add"*, and a wish for that check *"without
+scraping 20+ docs pages by hand"*.
+
+Before this release, piping such a list in did something worse than refusing
+it: `cat price_table.json | npx model-pin-check --json` ignored stdin, scanned
+the current directory instead, and exited 0. The caller got a confident answer
+about a different question, and exit 0 reads as "your pins are fine".
+
+```
+$ cat price_table.json | npx model-pin-check --stdin --json
+```
+
+* `--ids a,b,c` — look up ids given on the command line, read no files.
+* `--stdin` — read them from standard input. Four shapes, because the caller
+  should not have to reshape their own table to ask about it: one id per line,
+  a comma-separated line, a JSON array, a JSON array of rows
+  (`[{"model_id": ...}]`, what a database or sheet export looks like), or a
+  JSON object keyed by model id. Only keys are read, never values — some of a
+  price table's numbers would otherwise parse as ids.
+* **An id we hold no record for is listed back, not dropped.** The caller
+  handed it to us, so saying nothing would read as "fine". It is reported as
+  `no_record_for` with the note that this is *not in our records*, not *still
+  supported* — and unknown ids alone exit 0, because not knowing is not a
+  verdict.
+* Three refusals, all guarding the same mistake — answering about something
+  other than what was asked: a list together with a path to scan (exit 2), a
+  list with `--fix`/`--write`, which rewrite files a list does not have (exit
+  2), and empty stdin, which must not become "nothing is wrong" (exit 2).
+* Exit codes match a scan: 1 if any id is shut down everywhere or is due inside
+  `--within`, 1 on `--strict` for gone-on-some-platforms, else 0.
+
+Unparseable JSON falls back to a plain list rather than being refused: a
+half-written file is still worth answering. 18 assertions added to the npm test
+and 15 checks to `ops/pypi-model-pin-check-selftest.py` (81 total), two of which
+run the same list through both copies and require the same counts, the same
+verdicts and the same exit code.
+
 ### 0.11.6 — 2026-12-31
 
 **A model the provider ended by routing it is no longer reported as a call that
@@ -448,13 +525,6 @@ Google's own word and the id it routes to — `gemini-2.5-flash` to
 `unknown` now answer at all, so a pin on either is reported instead of passing
 in silence; `codestral-2508` on Mistral moves from `on_notice` to `gone`.
 
-### 0.11.5 — 2026-12-30
-
-README only, and only where it had gone stale against the data file beside it. Two
-sentences still counted 1,137 records: 634 of them carrying a replacement and 108 sharing
-an id with another record. The file holds 1,442 records, 777 carry a replacement and 343
-share an id. No data, rule or verdict changed.
-
 ### The two copies, and the one thing only npm does
 
 Everything else is the same in both copies — the records, the scanner, the
@@ -469,6 +539,7 @@ copies answer identically on the same registry document (held by
   exits 2 and says where the repair lives, because silently doing nothing to
   somebody's code would be worse than refusing. A wrong rewrite edits your
   files, so the port waits for its own tests rather than a hurried copy.
+
 
 That is the whole difference, and it is the reason npm's number used to run
 ahead: npm had two releases before the Python copy existed, one of them

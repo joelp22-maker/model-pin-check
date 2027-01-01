@@ -1,6 +1,6 @@
 {
   "name": "model-pin-check",
-  "version": "0.11.6",
+  "version": "0.12.0",
   "description": "Find the AI model ids your repo hardcodes, say whether the provider has already shut each one down with the provider's own quoted passage as evidence, and rewrite a dead pin to the replacement that same page names",
   "main": "index.js",
   "bin": {

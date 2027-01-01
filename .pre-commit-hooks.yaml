@@ -2,7 +2,7 @@
 #
 #   repos:
 #     - repo: https://github.com/joelp22-maker/model-pin-check
-#       rev: v0.11.5
+#       rev: v0.11.6
 #       hooks:
 #         - id: model-pin-check
 #

@@ -36,6 +36,8 @@ whether the provider has already shut them down.
   npx model-pin-check                 scan the current directory
   npx model-pin-check src lib         scan these paths
   npx model-pin-check --model gpt-4o  look one id up, scan nothing
+  npx model-pin-check --ids a,b,c     look up a list you hand it, scan nothing
+  cat price_table.json | npx model-pin-check --stdin --json
 
   npx model-pin-check --within 30     fail if a pin dies in the next 30 days
   npx model-pin-check --live          read today's dates, not this copy's
@@ -50,6 +52,13 @@ whether the provider has already shut them down.
                     is still in the code afterwards, with the reason
   --json            machine-readable output (for CI and agents)
   --model <id>      look up one id and exit
+  --ids <a,b,c>     look up ids you hand it and exit, scanning no files. For
+                    a pinned model list that lives in a database, a sheet or
+                    a workflow variable rather than in a file
+  --stdin           read those ids from standard input: one per line, comma
+                    separated, a JSON array, or a JSON object keyed by model
+                    id (a price table is already that shape). Ids we hold no
+                    record for are listed back to you, never dropped
   --include-docs    also scan .md/.rst/.txt (prose mentions, not pins)
   --strict          exit 1 when an id is gone on some platforms, not all
   --quiet           only print ids that are gone or on notice
@@ -244,11 +253,59 @@ function printRecord(r, opts) {
   }
 }
 
+/**
+ * Ids handed to us as data rather than found in a file.
+ *
+ * The shapes people actually hold a pinned model list in: a JSON object keyed
+ * by model id (a price table is exactly that), a JSON array, one id per line,
+ * or a comma-separated line. All four are accepted because the caller should
+ * not have to reshape their own table to ask a question about it.
+ *
+ * Values are never read, only keys: a price table's numbers are the caller's
+ * business and some of them would parse as ids.
+ */
+function parseIdList(text) {
+  const raw = String(text == null ? '' : text).trim();
+  if (!raw) return [];
+  if (raw[0] === '{' || raw[0] === '[') {
+    try {
+      const doc = JSON.parse(raw);
+      if (Array.isArray(doc)) {
+        return doc.map((v) => (v && typeof v === 'object'
+          // [{ model_id: 'gpt-4o', ... }] — a row per model, the shape a
+          // database or a sheet export arrives in.
+          ? (v.model_id || v.model || v.id || '') : v))
+          .map((v) => String(v == null ? '' : v).trim()).filter(Boolean);
+      }
+      if (doc && typeof doc === 'object') {
+        return Object.keys(doc).map((k) => k.trim()).filter(Boolean);
+      }
+    } catch (e) {
+      // Not JSON after all; fall through and read it as a plain list rather
+      // than refuse it. A half-written file is still worth answering.
+    }
+  }
+  return raw.split(/[\s,;]+/).map((s) => s.replace(/^["'`]|["'`,]+$/g, '').trim())
+    .filter(Boolean);
+}
+
+function readStdin() {
+  return new Promise((resolve, reject) => {
+    let buf = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (d) => { buf += d; });
+    process.stdin.on('end', () => resolve(buf));
+    process.stdin.on('error', reject);
+  });
+}
+
 async function main(argv) {
   const opts = { json: false, includeDocs: false, strict: false,
     quiet: false, fullQuote: false, fix: false, write: false, live: false };
   const paths = [];
   let one = null;
+  let givenIds = [];
+  let fromStdin = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-h' || a === '--help') { console.log(HELP); return 0; }
@@ -269,6 +326,16 @@ async function main(argv) {
     else if (a === '--write') { opts.fix = true; opts.write = true; }
     else if (a === '--model') one = argv[++i];
     else if (a.startsWith('--model=')) one = a.slice(8);
+    else if (a === '--stdin') fromStdin = true;
+    else if (a === '--ids' || a.startsWith('--ids=')) {
+      const raw = a === '--ids' ? argv[++i] : a.slice(6);
+      if (raw == null || !String(raw).trim()) {
+        console.error('--ids needs at least one model id, as in '
+          + '--ids gpt-4o,claude-3-5-sonnet-20240620');
+        return 2;
+      }
+      givenIds = givenIds.concat(parseIdList(String(raw)));
+    }
     else if (a === '--within' || a.startsWith('--within=')) {
       const raw = a === '--within' ? argv[++i] : a.slice(9);
       // A bad window must not quietly become "no window": a CI step written as
@@ -293,6 +360,150 @@ async function main(argv) {
   }
 
   const today = todayIso();
+
+  if (fromStdin) {
+    givenIds = givenIds.concat(parseIdList(await readStdin()));
+  }
+
+  if (givenIds.length || fromStdin) {
+    // These three refusals all guard the same mistake: answering confidently
+    // about something other than what the caller asked about.
+    if (paths.length) {
+      console.error('--ids/--stdin checks a list and reads no files, so it '
+        + `cannot be combined with a path to scan (got ${paths.join(', ')}). `
+        + 'Run it twice if you want both.');
+      return 2;
+    }
+    if (one) {
+      console.error('--model looks one id up and --ids/--stdin looks a list '
+        + 'up; pass the one id in the list instead.');
+      return 2;
+    }
+    if (opts.fix) {
+      console.error('--fix and --write rewrite files, and a list handed in on '
+        + 'stdin has no file to rewrite. Point --fix at the paths that hold '
+        + 'these ids instead.');
+      return 2;
+    }
+    if (!givenIds.length) {
+      console.error('no model id arrived on stdin. Expected one id per line, '
+        + 'a comma-separated line, a JSON array, or a JSON object keyed by '
+        + 'model id.');
+      return 2;
+    }
+    // Asked-for order is kept and duplicates collapse, because a price table
+    // can name the same id twice under two aliases.
+    const seen = new Set();
+    const asked = givenIds.filter((id) => {
+      const k = id.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k); return true;
+    });
+    const findings = [];
+    const unknown = [];
+    for (const id of asked) {
+      const hit = lookup(id, { today });
+      if (hit) findings.push(Object.assign({ asked_as: id, hits: [] }, hit));
+      else unknown.push(id);
+    }
+    let liveReport = null;
+    if (opts.live && findings.length) {
+      liveReport = live.applyTo(findings,
+        await live.fetchMany(findings.map((f) => f.id)), today,
+        { verdict, soonest, soonestWhere });
+    }
+    const gone = findings.filter((f) => f.verdict === 'gone');
+    const partial = findings.filter((f) => f.verdict === 'gone_somewhere');
+    const notice = findings.filter((f) => f.verdict === 'on_notice');
+    const dated = findings.filter((f) => f.verdict === 'dated');
+    const due = opts.within == null ? [] : findings.filter(
+      (f) => f.verdict !== 'gone' && f.days_left != null
+        && f.days_left <= opts.within);
+    const everythingLive = !!liveReport && !liveReport.kept_bundled.length;
+    const stale = everythingLive ? null : stalenessNote(data.built, today);
+    const watch = live.watchUrls(findings
+      .filter((f) => f.verdict !== 'gone').map((f) => f.id));
+    // An id we hold nothing for is the answer the caller most needs stated,
+    // not omitted: they handed it to us, so silence would read as "fine".
+    const unknownNote = unknown.length
+      ? `${unknown.length} of the ${asked.length} id(s) you gave matched no `
+        + `record in ${data.asset} (${data.models.length} records, built `
+        + `${data.built}). That is "not in our records", NOT "still `
+        + 'supported" — check the provider\'s own page for these.'
+      : null;
+
+    if (opts.json) {
+      console.log(JSON.stringify({
+        tool: pkg.name, version: pkg.version, data_built: data.built,
+        checked: 'a list handed in, no files read',
+        ids_given: asked.length,
+        dates_from: everythingLive ? 'live'
+          : (liveReport ? 'live and bundled' : 'bundled'),
+        live: liveReport || undefined,
+        within: opts.within == null ? undefined : opts.within,
+        data_stale_note: stale || undefined,
+        counts: { gone: gone.length, gone_on_some_platforms: partial.length,
+          gone_but_still_answering:
+            findings.filter((f) => f.calls_still_succeed).length,
+          on_notice: notice.length, dated: dated.length,
+          due_within: opts.within == null ? undefined : due.length,
+          no_record: unknown.length, total: findings.length },
+        due: opts.within == null ? undefined : due.map((f) => ({
+          id: f.id, shutdown: f.soonest.shutdown, days_left: f.days_left,
+          where: f.soonest_where,
+          date_reads_two_ways: f.soonest.ambiguous || undefined,
+          our_record: f.soonest.page, the_provider_page: f.soonest.source,
+          todays_date_for_this_id: live.pageUrl(f.id),
+          as_json: live.jsonUrl(f.id),
+        })),
+        findings,
+        no_record_for: unknown,
+        no_record_note: unknownNote || undefined,
+        watch_these: watch || undefined,
+        asset_page: data.asset_page,
+      }, null, 1));
+    } else {
+      const show = opts.quiet
+        ? findings.filter((f) => f.verdict !== 'live') : findings;
+      for (const f of show) {
+        console.log('');
+        const isDue = due.indexOf(f) >= 0;
+        console.log(`${f.id} — ${isDue ? 'DUE' : STATE_WORD[f.verdict]}`
+          + (f.asked_as !== f.id ? `  (you gave ${f.asked_as})` : '')
+          + (f.records.length > 1
+            ? ` (${f.records.length} platforms hold this id)` : ''));
+        if (f.calls_still_succeed) console.log(`  ${routedLine(f)}`);
+        if (f.soonest) console.log(`  ${deadlineLine(f)}`);
+        console.log(`  ${registryLine(f.id)}`);
+        f.records.forEach((r) => printRecord(r, opts));
+      }
+      console.log('');
+      console.log(`${asked.length} id(s) given, no files read: `
+        + `${gone.length} shut down, ${partial.length} shut down on some `
+        + `platforms, ${notice.length} deprecated, ${dated.length} dated but `
+        + `still served, ${unknown.length} with no record.`);
+      if (unknownNote) {
+        console.log(unknownNote);
+        console.log(`  ${unknown.join(', ')}`);
+      }
+      if (opts.within != null) {
+        console.log(due.length
+          ? `${due.length} of them stop answering somewhere within `
+            + `${opts.within} days: `
+            + due.map((f) => `${f.id} (${f.days_left}d)`).join(', ') + '.'
+          : `None of them has a shutdown date inside the next ${opts.within} `
+            + 'days, on any platform we hold a record for.');
+      }
+      if (liveReport) {
+        live.summaryLines(liveReport, data.built).forEach((l) => console.log(l));
+      }
+      if (stale) console.log(stale);
+    }
+    if (due.length) return 1;
+    if (gone.length) return 1;
+    if (opts.strict && partial.length) return 1;
+    return 0;
+  }
 
   if (one) {
     let hit = lookup(one);

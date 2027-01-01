@@ -26,10 +26,62 @@ copies answer identically on the same registry document (held by
   somebody's code would be worse than refusing. A wrong rewrite edits your
   files, so the port waits for its own tests rather than a hurried copy.
 
+
 That is the whole difference, and it is the reason npm's number used to run
 ahead: npm had two releases before the Python copy existed, one of them
 `--fix`. A shared version number is a release number for the pair; it does not
 claim the two copies accept the same flags. This section does.
+
+## 0.12.0 — 2027-01-01
+
+**`--ids` and `--stdin`: check a pinned model list that is data, not a file.**
+**In both copies.** npm shipped first and the Python copy followed in the same
+hour; `ops/pypi-model-pin-check-selftest.py` holds the check that the two give
+the same counts, the same verdicts and the same exit code for the same list.
+
+Everything this tool could do before assumed the ids were written in your code.
+Plenty of them are not. People running model calls for several clients keep a
+pinned list in Postgres, in a Google Sheet, or in one workflow variable — and a
+price table is already a JSON object keyed by model id. Asked on
+`community.n8n.io` (t/334872, 528 views, 28 replies), two builders named the
+same gap independently: *"if a provider changes the price of a pinned model, my
+numbers stay wrong until I update it. A weekly check of the table against the
+pricing pages is what I would add"*, and a wish for that check *"without
+scraping 20+ docs pages by hand"*.
+
+Before this release, piping such a list in did something worse than refusing
+it: `cat price_table.json | npx model-pin-check --json` ignored stdin, scanned
+the current directory instead, and exited 0. The caller got a confident answer
+about a different question, and exit 0 reads as "your pins are fine".
+
+```
+$ cat price_table.json | npx model-pin-check --stdin --json
+```
+
+* `--ids a,b,c` — look up ids given on the command line, read no files.
+* `--stdin` — read them from standard input. Four shapes, because the caller
+  should not have to reshape their own table to ask about it: one id per line,
+  a comma-separated line, a JSON array, a JSON array of rows
+  (`[{"model_id": ...}]`, what a database or sheet export looks like), or a
+  JSON object keyed by model id. Only keys are read, never values — some of a
+  price table's numbers would otherwise parse as ids.
+* **An id we hold no record for is listed back, not dropped.** The caller
+  handed it to us, so saying nothing would read as "fine". It is reported as
+  `no_record_for` with the note that this is *not in our records*, not *still
+  supported* — and unknown ids alone exit 0, because not knowing is not a
+  verdict.
+* Three refusals, all guarding the same mistake — answering about something
+  other than what was asked: a list together with a path to scan (exit 2), a
+  list with `--fix`/`--write`, which rewrite files a list does not have (exit
+  2), and empty stdin, which must not become "nothing is wrong" (exit 2).
+* Exit codes match a scan: 1 if any id is shut down everywhere or is due inside
+  `--within`, 1 on `--strict` for gone-on-some-platforms, else 0.
+
+Unparseable JSON falls back to a plain list rather than being refused: a
+half-written file is still worth answering. 18 assertions added to the npm test
+and 15 checks to `ops/pypi-model-pin-check-selftest.py` (81 total), two of which
+run the same list through both copies and require the same counts, the same
+verdicts and the same exit code.
 
 ## 0.11.6 — 2026-12-31
 

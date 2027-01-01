@@ -1056,6 +1056,88 @@ check('the watch address encodes ids that hold a slash or a colon, drops'
   assert.strictEqual(liveMod.watchUrls([]), null);
 });
 
+// ===================================================================
+// Ids handed in as data, not found in a file. A pinned model list often
+// lives in a database, a sheet or a workflow variable, and before 0.12.0
+// piping one in scanned the current directory instead and exited 0 — a
+// confident answer about something the caller had not asked about.
+
+function runIn(args, expected, input) {
+  let status = 0;
+  let out = '';
+  try {
+    out = execFileSync(process.execPath, [CLI].concat(args),
+      { encoding: 'utf8', input: input == null ? '' : input });
+  } catch (e) {
+    status = e.status;
+    out = (e.stdout || '') + (e.stderr || '');
+  }
+  assert.strictEqual(status, expected,
+    `${args.join(' ')} exited ${status}, expected ${expected}\n${out}`);
+  return out;
+}
+
+check('a price table on stdin is read by its keys, and its numbers are not'
+  + ' mistaken for ids', () => {
+  const table = JSON.stringify({ [goneEverywhere.id]: { in: 2.5, out: 10 } });
+  const d = JSON.parse(runIn(['--stdin', '--json'], 1, table));
+  assert.strictEqual(d.ids_given, 1);
+  assert.strictEqual(d.counts.gone, 1);
+  assert.strictEqual(d.counts.total, 1);
+  assert.strictEqual(d.findings[0].id, goneEverywhere.id);
+  // No file was opened, and the output says so rather than implying a scan.
+  assert.ok(/no files read/.test(d.checked), d.checked);
+  assert.strictEqual(d.files_scanned, undefined);
+});
+
+check('every list shape gives the same answer: lines, commas, a JSON array,'
+  + ' and a JSON array of rows', () => {
+  const id = goneEverywhere.id;
+  const shapes = [
+    `${id}\n`,
+    `${id}, ${id}`,
+    JSON.stringify([id]),
+    JSON.stringify([{ model_id: id, in: 1.25 }]),
+  ];
+  for (const s of shapes) {
+    const d = JSON.parse(runIn(['--stdin', '--json'], 1, s));
+    // The repeat in the comma shape collapses: one id asked about once.
+    assert.strictEqual(d.ids_given, 1, s);
+    assert.strictEqual(d.findings.length, 1, s);
+    assert.strictEqual(d.findings[0].id, id, s);
+  }
+});
+
+check('an id we hold no record for is listed back, never dropped, and is not'
+  + ' called supported', () => {
+  const made = 'totally-made-up-model-x';
+  const d = JSON.parse(runIn(['--ids', `${goneEverywhere.id},${made}`,
+    '--json'], 1));
+  assert.strictEqual(d.ids_given, 2);
+  assert.strictEqual(d.counts.no_record, 1);
+  assert.deepStrictEqual(d.no_record_for, [made]);
+  assert.ok(/NOT "still \w+ supported"|NOT "still supported"/
+    .test(d.no_record_note), d.no_record_note);
+  // Unknown ids alone must not fail a build: not knowing is not a verdict.
+  const only = JSON.parse(runIn(['--ids', made, '--json'], 0));
+  assert.strictEqual(only.counts.no_record, 1);
+  assert.strictEqual(only.counts.total, 0);
+});
+
+check('a list refuses the three ways it could answer about the wrong thing',
+  () => {
+  // A path as well as a list: which one was the question?
+  assert.ok(/cannot be combined with a path/
+    .test(runIn(['--ids', goneEverywhere.id, 'src'], 2)));
+  // --fix rewrites files, and a list has none.
+  assert.ok(/no file to rewrite/.test(runIn(['--stdin', '--fix'], 2, '')));
+  // Empty stdin must not quietly become "nothing is wrong".
+  assert.ok(/no model id arrived on stdin/.test(runIn(['--stdin'], 2, '')));
+  // --model and --ids are two different questions.
+  assert.ok(/pass the one id in the list/.test(
+    runIn(['--stdin', '--model', goneEverywhere.id], 2, goneEverywhere.id)));
+});
+
 console.log(`\n${failures ? `${failures} check(s) failed` : 'all checks passed'}`
   + ` — ${DATA.models.length} records, built ${DATA.built}`);
 process.exitCode = failures ? 1 : 0;
