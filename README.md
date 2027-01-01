@@ -98,6 +98,16 @@ those pass all of it. Everything else prints the reason it was left for you.
 | `0` | everything found is still being served, and nothing is due inside the window if one was given |
 | `2` | the command was wrong (an unknown option, or `--within` without a whole number of days) |
 
+Some providers end a model by **routing** it rather than switching it off —
+Google: "the endpoint stays active and automatically routes API requests to
+`gemini-3.6-flash`"; Databricks: "API calls to Gemini 3.6 Flash will be
+automatically redirected to Gemini 3.8 Flash. The pricing for both models is
+identical." Such an id still exits `1`, because you should not keep pinning a
+model the provider has stopped serving as itself. But the report says in words
+that the call has not broken, and `--json` carries `calls_still_succeed` and
+`answered_instead_by` so a program reads the same thing. "May I pin this?" and
+"has it broken yet?" are different questions and this answers both.
+
 A deprecated model still answers, so breaking a build over one would be wrong
 by default. `--strict` also exits 1 when an id is retired on some platforms and
 not others. With `--write`, exit 1 instead means a dead pin is still in the
@@ -393,33 +403,57 @@ page.
 
 ## Release notes
 
+### 0.11.6 — 2026-12-31
+
+**A model the provider ended by routing it is no longer reported as a call that
+has stopped working.** Thirteen records across Google's Gemini API, Databricks
+and Together AI print `Redirected`, and the providers say in the same breath
+what that means. Google: "`gemini-3.5-flash` is deprecated and no longer
+available in Google AI Studio. The endpoint stays active and automatically
+routes API requests to `gemini-3.6-flash`." Databricks: "Starting November 19,
+2026, API calls to Gemini 3.6 Flash will be automatically redirected to Gemini
+3.8 Flash. The pricing for both models is identical." Until today the scan put
+`SHUT DOWN` against such an id and said nothing more, which sent a reader to
+repair a call that answers.
+
+**The verdict and the exit status have not changed, and that is deliberate.**
+A routed id is still a pin to repair: the provider has stopped serving the model
+you named, you are getting another one, and on `gemini-3.5-flash` Google names
+three breaking API changes the routing introduces. It stays in the gone family
+and still exits `1`. A verdict of its own would read as "not gone" to every
+program already written against this one — the same call the line that owns our
+agent-facing tool made on 30 December, which keeps `shut_down` for a routed id
+and says the rest in fields beside it. Two of our things must not answer the
+same question differently.
+
+What is new is what the report says next to the verdict:
+
+- A line in words: *your call to this id still gets an answer: the provider has
+  not switched the endpoint off, it routes the request to `X` instead. You are
+  no longer getting the model you pinned.*
+- `--json` carries **`calls_still_succeed`** and **`answered_instead_by`** on
+  the finding, and `counts.gone_but_still_answering` on the scan, under the
+  same names our agent-facing tool uses.
+- One platform that really switched the id off withdraws all of that: the call
+  does fail there, so neither field is set.
+- Where two platforms route the same id to different models, nothing is named
+  rather than one of them guessed at.
+
+The data behind it moved too, because Google rewrote these rows this week: six
+ids that the file called `Shut down` or `Retired` with no successor now carry
+Google's own word and the id it routes to — `gemini-2.5-flash` to
+`gemini-3.5-flash-lite`, `gemini-2.5-pro` and `gemini-3.7-flash` to
+`gemini-3.8-flash`, `gemini-4-argon` to `gemini-4-carbon`,
+`gemini-embedding-2-preview` to `gemini-embedding-2`. Two ids that answered
+`unknown` now answer at all, so a pin on either is reported instead of passing
+in silence; `codestral-2508` on Mistral moves from `on_notice` to `gone`.
+
 ### 0.11.5 — 2026-12-30
 
 README only, and only where it had gone stale against the data file beside it. Two
 sentences still counted 1,137 records: 634 of them carrying a replacement and 108 sharing
 an id with another record. The file holds 1,442 records, 777 carry a replacement and 343
 share an id. No data, rule or verdict changed.
-
-### 0.11.4 — 2026-12-30
-
-Data only. **Microsoft has withdrawn the retirement dates it printed for three
-Claude models on Foundry, and this release stops asserting them.**
-
-`claude-opus-4-6`, `claude-sonnet-4-6` and `claude-haiku-4-5` shipped as
-`state: dated` with shutdown dates of 2027-02-02, 2027-02-10 and 2027-02-22 and
-a named replacement, all attributed to Microsoft's model retirement schedule.
-That page, read live on 30 December 2026 (its own "updated" stamp is 16
-December), now prints an em-dash in the Retirement date column for every
-Anthropic row: `| claude-opus-4-6 | 1 | GA | — | — |`. The three rows are now
-`GA`, `state: live`, with no date and no replacement, each quoting the row as it
-now reads. A pin on one of these ids therefore answers "no shutdown date in our
-records for this host", which is not the same as "supported": `claude-haiku-4-5`
-under Anthropic's own dated id `claude-haiku-4-5-20251001` is a separate row
-with its own wording, and `earliest_announced_shutdown` is still the figure to
-carry into a decision.
-
-26 values moved in all, over 1,442 rows and 24 providers; the rest are
-`last_checked` dates from the 26 December re-check.
 
 ### The two copies, and the one thing only npm does
 

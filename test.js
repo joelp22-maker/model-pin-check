@@ -248,6 +248,71 @@ check('gone only when every platform holding the id says gone', () => {
   }
 });
 
+// A redirect is the one word in the providers' vocabulary that reads like a
+// shutdown without being one. Google: "the endpoint stays active and
+// automatically routes API requests to `gemini-3.6-flash`". Databricks: "API
+// calls to Gemini 3.6 Flash will be automatically redirected to Gemini 3.8
+// Flash. The pricing for both models is identical." Such an id is still a pin
+// to repair, so the verdict stays in the gone family and the exit stays 1 —
+// a verdict of its own would read as "not gone" to every program already
+// written against this one. What 0.11.6 fixed is the sentence: until then the
+// report said a working call had stopped working.
+check('a routed id is gone for pinning, and says the call still answers', () => {
+  const routed = [{ state: 'redirected',
+    replacement_model: 'gemini-3.8-flash' }];
+  assert.strictEqual(lib.verdict(routed), 'gone',
+    'a routed id must still answer "no" to "may I pin this"');
+  const r = lib.routing(routed);
+  assert.ok(r && r.callsStillSucceed, 'the call still gets an answer');
+  assert.strictEqual(r.answeredInsteadBy, 'gemini-3.8-flash');
+});
+
+check('one platform that really switched it off withdraws the comfort', () => {
+  const mixedOut = [
+    { state: 'redirected', replacement_model: 'gemini-3.8-flash' },
+    { state: 'gone', replacement_model: '' },
+  ];
+  assert.strictEqual(lib.routing(mixedOut), null,
+    'a call on the platform that switched it off does fail, so the scan must '
+    + 'not tell the reader their call still answers');
+  assert.strictEqual(lib.verdict(mixedOut), 'gone');
+  assert.strictEqual(lib.routing([{ state: 'live' }]), null,
+    'nothing is out of service, so there is nothing to say about routing');
+});
+
+check('a routed id disagreed on names nothing rather than guessing', () => {
+  const two = [
+    { state: 'redirected', replacement_model: 'gemini-3.8-flash' },
+    { state: 'redirected', replacement_model: 'gemini-4-carbon' },
+  ];
+  const r = lib.routing(two);
+  assert.ok(r && r.callsStillSucceed);
+  assert.strictEqual(r.answeredInsteadBy, null,
+    'two platforms naming different targets must not be reported as one');
+});
+
+check('every routed record in the data names what it routes to', () => {
+  const rs = DATA.models.filter((r) => r.state === 'redirected');
+  assert.ok(rs.length, 'the data holds at least one routed record');
+  for (const r of rs) {
+    assert.ok((r.replacement_model || '').trim(),
+      `${r.model_id} on ${r.provider} is called redirected and names no `
+      + 'target — a redirect with nowhere to go is a shutdown in a kinder word');
+  }
+});
+
+check('a routed pin is repaired like any other dead pin', () => {
+  const both = [
+    { state: 'redirected', replacement_model: 'gemini-3.8-flash',
+      model_id: 'gemini-3.7-flash' },
+    { state: 'redirected', replacement_model: 'gemini-3.8-flash',
+      model_id: 'gemini-3.7-flash' },
+  ];
+  const d = lib.replacementFor(both, 'gemini-3.7-flash');
+  assert.strictEqual(d.write, true, d.why);
+  assert.strictEqual(d.to, 'gemini-3.8-flash');
+});
+
 // -------------------------------------------------------------- exit codes
 function run(args, expected) {
   let status = 0;

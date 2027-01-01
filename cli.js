@@ -74,6 +74,22 @@ const STATE_WORD = {
   live: 'still listed',
 };
 
+/**
+ * The sentence for an id the provider took out of service by routing it rather
+ * than switching it off. `SHUT DOWN` on its own would be read as "this call has
+ * stopped working", and it has not: Google says the endpoint stays active, and
+ * Databricks that the price is the same. Still a pin to repair — the caller is
+ * not getting the model they asked for — but not an outage to go hunting for.
+ */
+function routedLine(f) {
+  return 'your call to this id still gets an answer: the provider has not '
+    + 'switched the endpoint off, it routes the request to '
+    + (f.answered_instead_by
+      ? `${f.answered_instead_by} instead`
+      : 'another model instead')
+    + '. You are no longer getting the model you pinned.';
+}
+
 /** How long is left, where, and whether the date is the provider's or a reading of it. */
 function deadlineLine(f) {
   const s = f.soonest;
@@ -319,6 +335,7 @@ async function main(argv) {
       return dueNow ? 1 : (hit.verdict === 'gone' ? 1 : 0);
     }
     console.log(`${hit.id} — ${STATE_WORD[hit.verdict]}`);
+    if (hit.calls_still_succeed) console.log(`  ${routedLine(hit)}`);
     if (hit.soonest) console.log(`  ${deadlineLine(hit)}`);
     console.log(`  ${registryLine(hit.id)}`);
     hit.records.forEach((r) => printRecord(r, opts));
@@ -340,6 +357,7 @@ async function main(argv) {
   }
   const gone = result.findings.filter((f) => f.verdict === 'gone');
   const partial = result.findings.filter((f) => f.verdict === 'gone_somewhere');
+  const routed = result.findings.filter((f) => f.calls_still_succeed);
   const notice = result.findings.filter((f) => f.verdict === 'on_notice');
   const dated = result.findings.filter((f) => f.verdict === 'dated');
   // Due = a deadline inside the window, on some platform, for an id that has
@@ -379,6 +397,7 @@ async function main(argv) {
       within: opts.within == null ? undefined : opts.within,
       data_stale_note: stale || undefined,
       counts: { gone: gone.length, gone_on_some_platforms: partial.length,
+        gone_but_still_answering: routed.length,
         on_notice: notice.length, dated: dated.length,
         due_within: opts.within == null ? undefined : due.length,
         total: result.findings.length },
@@ -432,6 +451,7 @@ async function main(argv) {
       console.log(`${f.id} — ${isDue ? 'DUE' : STATE_WORD[f.verdict]}`
         + (f.records.length > 1
           ? ` (${f.records.length} platforms hold this id)` : ''));
+      if (f.calls_still_succeed) console.log(`  ${routedLine(f)}`);
       if (f.soonest) console.log(`  ${deadlineLine(f)}`);
       console.log(`  ${registryLine(f.id)}`);
       for (const h of f.hits.slice(0, 10)) {
@@ -464,6 +484,9 @@ async function main(argv) {
     if (repair) printRepair(repair, applied, opts);
   }
 
+  // A routed id still fails the run: the verdict answers "may I pin this", and
+  // the answer is no. What changed in 0.11.6 is that the report no longer says
+  // the call has stopped working, because it has not.
   if (opts.write) {
     if (leftInPlace) return 1;
     if (due.length) return 1;

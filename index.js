@@ -233,7 +233,19 @@ function* walk(root, opts) {
  * it. `gone` only when nowhere still serves it.
  */
 function verdict(records) {
-  const gone = records.filter((r) => r.state === 'gone');
+  // `redirected` counts in the gone family here, and the two fields below say
+  // why that is not the whole truth. The verdict answers "may I pin this id",
+  // and the answer for a routed id is no: the provider is serving something
+  // else behind it, and on some ids the routing changes the API's behaviour.
+  // A verdict of its own would read as "not gone" to every program already
+  // written against this one — the same call the line owning our agent-facing
+  // tools made on 2026-12-30 (functions/mcp/models.js), and for the same
+  // reason: letting a rerouted id through as healthy is a wrong answer in the
+  // dangerous direction. What was wrong until 0.11.6 was the sentence, not the
+  // verdict: a routed call has not stopped working, and `callsStillSucceed`
+  // below is how a reader and a program are both told so.
+  const gone = records.filter(
+    (r) => r.state === 'gone' || r.state === 'redirected');
   if (gone.length === records.length) return 'gone';
   if (gone.length) return 'gone_somewhere';
   // "Deprecated" and "Legacy" are the provider's own notice. A model still
@@ -421,10 +433,13 @@ function scan(paths, opts) {
       for (const hit of scanLine(lines[i], opts)) {
         if (!found.has(hit.id)) {
           const s = soonest(hit.records, opts.today || todayIso());
+          const routed = routing(hit.records);
           found.set(hit.id, {
             id: hit.id,
             records: hit.records,
             verdict: verdict(hit.records),
+            ...(routed ? { calls_still_succeed: true,
+              answered_instead_by: routed.answeredInsteadBy } : {}),
             soonest: s,
             days_left: s ? s.days_left : null,
             soonest_where: soonestWhere(s),
@@ -457,13 +472,38 @@ function scan(paths, opts) {
   };
 }
 
+/**
+ * Does a call on this id still get an answer, and from what?
+ *
+ * Only where every record that took the id out of service did so by routing it
+ * somewhere: one platform that really switched it off is enough for the call
+ * to fail there, so the comfort does not apply. `answeredInsteadBy` is the
+ * model the provider names as the one replying; null where the records agree
+ * the id is routed but disagree on, or do not name, the target. Mirrors
+ * `calls_still_succeed` / `answered_instead_by` on our agent-facing tool, so
+ * the two give the same answer to the same question.
+ */
+function routing(records) {
+  const out = records.filter(
+    (r) => r.state === 'gone' || r.state === 'redirected');
+  if (!out.length || out.some((r) => r.state !== 'redirected')) return null;
+  const named = [...new Set(out
+    .map((r) => String(r.replacement_model || '').trim())
+    .filter(Boolean))];
+  return { callsStillSucceed: true,
+    answeredInsteadBy: named.length === 1 ? named[0] : null };
+}
+
 /** Look one id up without scanning anything. */
 function lookup(id, opts) {
   const recs = INDEX.get(String(id || '').toLowerCase());
   if (!recs) return null;
   const s = soonest(recs, (opts && opts.today) || todayIso());
+  const routed = routing(recs);
   return {
     id: recs[0].model_id, records: recs, verdict: verdict(recs),
+    ...(routed ? { calls_still_succeed: true,
+      answered_instead_by: routed.answeredInsteadBy } : {}),
     soonest: s,
     days_left: s ? s.days_left : null,
     soonest_where: soonestWhere(s),
@@ -752,7 +792,7 @@ function apply(thePlan, opts) {
 }
 
 module.exports = {
-  scan, pathList, lookup, verdict, soonest, soonestWhere, earliestIso,
+  scan, pathList, lookup, verdict, routing, soonest, soonestWhere, earliestIso,
   todayIso, daysBetween,
   isBareWord, scanLine, candidates, looksPinned,
   replacementFor, spanRewritable, plan, apply, namesSeveral, ID_SHAPE,
